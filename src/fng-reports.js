@@ -267,24 +267,31 @@ ${e.message}`);
             $scope.refreshQuery = function () {
 
                 function substituteParams(str) {
-                    function toTextValue(obj, conversionExpression) {
+                    // A date param's conversionExpression formats it for the query (often as an ISO string), which
+                    // makes for an unreadable title, so dates in titles are formatted for reading instead: 1 Nov 2026,
+                    // with the time if it isn't midnight
+                    function dateForTitle(date) {
+                        const atMidnight = date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 && date.getMilliseconds() === 0;
+                        return $filter('date')(date, atMidnight ? 'd MMM yyyy' : 'd MMM yyyy HH:mm');
+                    }
+
+                    function toTextValue(obj) {
                         let retVal;
                         if (!(obj instanceof Date)) {
                             if (typeof obj === 'string') {
-                                if (obj.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3} \d{4}$/)) {
+                                let ymd;
+                                if (obj.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3}[ +-]\d{4}$/)) {
+                                    // a + in the URL comes back as a space
                                     obj = new Date(obj.replace(' ', '+'));
+                                } else if ((ymd = obj.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
+                                    obj = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
                                 } else if (obj.match(/^\d{13}$/)) {
                                     obj = new Date(parseInt(obj, 10));
                                 }
                             }
                         }
                         if (obj instanceof Date) {
-                            if (conversionExpression) {
-                                $scope.param = obj;
-                                retVal = $scope.$eval(conversionExpression);
-                            } else {
-                                retVal = obj.toISOString();
-                            }
+                            retVal = dateForTitle(obj);
                         } else {
                             return obj;
                         }
@@ -316,7 +323,7 @@ ${e.message}`);
                                     if (promise) {
                                         promises.push(promise);
                                     } else {
-                                        promises.push(Promise.resolve(toTextValue(paramValue, paramsObj.conversionExpression)));
+                                        promises.push(Promise.resolve(toTextValue(paramValue)));
                                     }
                                 } catch(e) {
                                     console.error(e);
@@ -325,7 +332,7 @@ ${e.message}`);
                             } else {
                                 const paramsObj = $scope.reportSchema.params[param];
                                 if (paramsObj) {
-                                    promises.push(Promise.resolve(toTextValue(paramsObj.value, paramsObj.conversionExpression)));
+                                    promises.push(Promise.resolve(toTextValue(paramsObj.value)));
                                 } else {
                                     console.log('Cannot find param ' + param);
                                     promises.push(Promise.resolve('ERR'));
