@@ -1,4 +1,4 @@
-/*! forms-angular 2026-12-04 */
+/*! forms-angular 2026-12-08 */
 'use strict';
 
 formsAngular.controller('AnalysisCtrl', ['$rootScope', '$window', '$q', '$filter', '$scope', '$http', '$location', 'CssFrameworkService', 'RoutingService', 'uiGridConstants',
@@ -267,7 +267,9 @@ ${e.message}`);
 
             $scope.refreshQuery = function () {
 
-                function substituteParams(str) {
+                // forTitle: the text is for reading (the report title).  Otherwise (menu items, which are often
+                // URLs that take the param back to the server) dates must keep their full value
+                function substituteParams(str, forTitle) {
                     // A date param's conversionExpression formats it for the query (often as an ISO string), which
                     // makes for an unreadable title, so dates in titles are formatted for reading instead: 1 Nov 2026,
                     // with the time if it isn't midnight
@@ -276,7 +278,7 @@ ${e.message}`);
                         return $filter('date')(date, atMidnight ? 'd MMM yyyy' : 'd MMM yyyy HH:mm');
                     }
 
-                    function toTextValue(obj) {
+                    function toTextValue(obj, conversionExpression) {
                         let retVal;
                         if (!(obj instanceof Date)) {
                             if (typeof obj === 'string') {
@@ -284,7 +286,7 @@ ${e.message}`);
                                 if (obj.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3}[ +-]\d{4}$/)) {
                                     // a + in the URL comes back as a space
                                     obj = new Date(obj.replace(' ', '+'));
-                                } else if ((ymd = obj.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
+                                } else if (forTitle && (ymd = obj.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
                                     obj = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
                                 } else if (obj.match(/^\d{13}$/)) {
                                     obj = new Date(parseInt(obj, 10));
@@ -292,7 +294,14 @@ ${e.message}`);
                             }
                         }
                         if (obj instanceof Date) {
-                            retVal = dateForTitle(obj);
+                            if (forTitle) {
+                                retVal = dateForTitle(obj);
+                            } else if (conversionExpression) {
+                                $scope.param = obj;
+                                retVal = $scope.$eval(conversionExpression);
+                            } else {
+                                retVal = obj.toISOString();
+                            }
                         } else {
                             return obj;
                         }
@@ -324,7 +333,7 @@ ${e.message}`);
                                     if (promise) {
                                         promises.push(promise);
                                     } else {
-                                        promises.push(Promise.resolve(toTextValue(paramValue)));
+                                        promises.push(Promise.resolve(toTextValue(paramValue, paramsObj.conversionExpression)));
                                     }
                                 } catch(e) {
                                     console.error(e);
@@ -333,7 +342,7 @@ ${e.message}`);
                             } else {
                                 const paramsObj = $scope.reportSchema.params[param];
                                 if (paramsObj) {
-                                    promises.push(Promise.resolve(toTextValue(paramsObj.value)));
+                                    promises.push(Promise.resolve(toTextValue(paramsObj.value, paramsObj.conversionExpression)));
                                 } else {
                                     console.log('Cannot find param ' + param);
                                     promises.push(Promise.resolve('ERR'));
@@ -449,7 +458,7 @@ ${e.message}`);
 
                         }
                         $scope.reportSchema.title = $scope.reportSchema.title || $scope.modelName;
-                        substituteParams($scope.reportSchema.title)
+                        substituteParams($scope.reportSchema.title, true)
                             .then(function (str) {
                                 $scope.titleWithSubstitutions = str;
                             });
@@ -458,7 +467,7 @@ ${e.message}`);
                             navScope.items.length = 2;
                             if ($scope.reportSchema.menu) {
                                 $scope.reportSchema.menu.forEach(function (m) {
-                                    substituteParams(JSON.stringify(m)).then(function (str) {
+                                    substituteParams(JSON.stringify(m), false).then(function (str) {
                                         navScope.items.push(JSON.parse(str));
                                     });
                                 });
