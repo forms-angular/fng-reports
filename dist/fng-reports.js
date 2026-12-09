@@ -1,4 +1,4 @@
-/*! forms-angular 2026-12-08 */
+/*! forms-angular 2026-12-09 */
 'use strict';
 
 formsAngular.controller('AnalysisCtrl', ['$rootScope', '$window', '$q', '$filter', '$scope', '$http', '$location', 'CssFrameworkService', 'RoutingService', 'uiGridConstants',
@@ -261,6 +261,13 @@ ${e.message}`);
         navScope.contextMenu = 'Report';
         navScope.contextMenuId = 'reportMenu';
         $scope.titleWithSubstitutions = $scope.reportSchema.title;
+
+        // name the browser tab after the report (unless the app has turned off forms-angular's titles)
+        $scope.$watch('titleWithSubstitutions', function (newTitle) {
+            if (newTitle && formsAngular.title) {
+                $window.document.title = (formsAngular.title.prefix || '') + String(newTitle).replace(/<\/?[^>]+(>|$)/g, '').trim() + (formsAngular.title.suffix || '');
+            }
+        });
 
 //  inhibitRefresh can be set by a controller, for example if report data is being provided as part of the URL
         if (!$scope.inhibitRefresh) {
