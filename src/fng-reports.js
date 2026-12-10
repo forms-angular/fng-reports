@@ -10,6 +10,27 @@ formsAngular.controller('AnalysisCtrl', ['$rootScope', '$window', '$q', '$filter
 
         angular.extend($scope, RoutingService.parsePathFunc()($location.$$path));
 
+        // Swap @@client@@ style tokens in a report title for the app's own words (as forms-angular does for
+        // labels), so one shared report can say Client to one organisation and Service User to another.  A capital
+        // first letter gives title case and a trailing s the plural.  Tokens the app doesn't know are left as typed.
+        function withPseudonyms(str) {
+            if (typeof str !== 'string' || typeof formsAngular.pseudo !== 'function') {
+                return str;
+            }
+            return str.replace(/@@([^@]+?)@@/g, function (match, token) {
+                const plural = token.length > 1 && token.endsWith('s');
+                if (plural) {
+                    token = token.slice(0, -1);
+                }
+                try {
+                    const replacement = formsAngular.pseudo(token.toLowerCase(), token[0].toUpperCase() === token[0]);
+                    return typeof replacement === 'string' && replacement ? replacement + (plural ? 's' : '') : match;
+                } catch (e) {
+                    return match;
+                }
+            });
+        }
+
         $scope.reportSchema = {};
         $scope.gridOptions = {
             enableFiltering: false,
@@ -259,7 +280,7 @@ ${e.message}`);
         ];
         navScope.contextMenu = 'Report';
         navScope.contextMenuId = 'reportMenu';
-        $scope.titleWithSubstitutions = $scope.reportSchema.title;
+        $scope.titleWithSubstitutions = withPseudonyms($scope.reportSchema.title);
 
         // name the browser tab after the report (unless the app has turned off forms-angular's titles)
         $scope.$watch('titleWithSubstitutions', function (newTitle) {
@@ -413,6 +434,18 @@ ${e.message}`);
                     if (response && response.data && response.data.success) {
                         var data = response.data;
                         $scope.report = data.report;
+                        // a list of reports shows their titles, which can hold @@client@@ style tokens
+                        if (Array.isArray($scope.report) && typeof formsAngular.pseudo === 'function') {
+                            $scope.report.forEach(function (row) {
+                                if (row && typeof row === 'object') {
+                                    Object.keys(row).forEach(function (key) {
+                                        if (typeof row[key] === 'string' && row[key].includes('@@')) {
+                                            row[key] = withPseudonyms(row[key]);
+                                        }
+                                    });
+                                }
+                            });
+                        }
                         $scope.reportSchema = data.schema;
                         if (firstTime) {
                             firstTime = false;
@@ -464,7 +497,7 @@ ${e.message}`);
 
                         }
                         $scope.reportSchema.title = $scope.reportSchema.title || $scope.modelName;
-                        substituteParams($scope.reportSchema.title, true)
+                        substituteParams(withPseudonyms($scope.reportSchema.title), true)
                             .then(function (str) {
                                 $scope.titleWithSubstitutions = str;
                             });
@@ -496,7 +529,15 @@ ${e.message}`);
                 });
             };
 
-            $scope.refreshQuery();
+            // Let the app get ready first, as forms-angular forms do (an app's pseudo() for @@client@@ style tokens in
+            // titles may need the user's organisation, which can still be loading when a report opens in a new window)
+            if (typeof formsAngular.beforeProcess === 'function') {
+                formsAngular.beforeProcess($scope, function () {
+                    $scope.$evalAsync($scope.refreshQuery);
+                });
+            } else {
+                $scope.refreshQuery();
+            }
         }
 
         // Check whether a cell template shows the content (in which case we want to output it) or does something funky
