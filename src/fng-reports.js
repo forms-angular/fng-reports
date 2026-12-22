@@ -245,7 +245,8 @@ ${e.message}`);
                     }
                     var dateTest = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3})(Z|[+ -]\d{4})$/.exec(thisPart.value);
                     if (dateTest) {
-                        thisPart.value = new Date(dateTest[0]);
+                        // a + in the URL comes back as a space
+                        thisPart.value = new Date(dateTest[0].replace(' ', '+'));
                     }
                     $scope.record[param] = thisPart.value;
                 }
@@ -313,6 +314,12 @@ ${e.message}`);
                                 if (obj.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{3}[ +-]\d{4}$/)) {
                                     // a + in the URL comes back as a space
                                     obj = new Date(obj.replace(' ', '+'));
+                                } else if (forTitle && obj.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/)) {
+                                    // a drill-down link built in the pipeline (with $toString) has UTC dates ending in Z
+                                    obj = new Date(obj);
+                                } else if (forTitle && obj.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)) {
+                                    // a conversionExpression of yyyy-MM-dd HH:mm, which is local time
+                                    obj = new Date(obj.replace(' ', 'T'));
                                 } else if (forTitle && (ymd = obj.match(/^(\d{4})-(\d{2})-(\d{2})$/))) {
                                     obj = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
                                 } else if (obj.match(/^\d{13}$/)) {
