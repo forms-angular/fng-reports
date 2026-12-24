@@ -1,4 +1,4 @@
-/*! forms-angular 2026-12-22 */
+/*! forms-angular 2026-12-24 */
 'use strict';
 
 formsAngular.controller('AnalysisCtrl', ['$rootScope', '$window', '$q', '$filter', '$scope', '$http', '$location', 'CssFrameworkService', 'RoutingService', 'uiGridConstants',
